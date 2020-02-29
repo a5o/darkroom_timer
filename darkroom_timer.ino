@@ -1,5 +1,6 @@
 #include <Rotary.h>
 
+
 // input pins rotary encoder 1 
 int DT = 2;
 int CLK = 3;
@@ -10,6 +11,10 @@ int pushButton1 = 4;
 int DT2 = 5;
 int CLK2 = 6;
 int pushButton2 = 7;
+
+// buzzer pin
+int buzzer = 8;
+
 
 // timer counter
 float counter = 1;
@@ -24,11 +29,8 @@ float precision_list[] = {1.0,1.0/3.0,1.0/6.0,1.0/9.0,1.0/12.0};
 // precisione f-stop
 float precision = precision_list[0];
 
-
 // pushbutton 1 last read
 unsigned long lastread = 0;
-
-
 
 // istanza Rotary per encoder 1
 Rotary rotary1 = Rotary(DT, CLK);
@@ -38,7 +40,7 @@ Rotary rotary2 = Rotary(DT2, CLK2);
 
 void setup() {
   Serial.begin(9600);
-  // attivo gli interrupt
+  // attivo gli interrupt per l'encoder 1
   attachInterrupt(0, rotate1, CHANGE);
   attachInterrupt(1, rotate1, CHANGE);
   
@@ -83,6 +85,7 @@ void countdown() {
   }else if (running && timec == 0) {
     Serial.println(last_time);
     Serial.println("END");
+    tone(buzzer, 1760, 250);
     running = false;
   }
 }
