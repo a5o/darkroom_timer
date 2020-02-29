@@ -1,9 +1,15 @@
 #include <Rotary.h>
 
-// input pins rotary encoder 1
+// input pins rotary encoder 1 
 int DT = 2;
 int CLK = 3;
 int pushButton1 = 4;
+
+// input pins rotary encoder 2 
+
+int DT2 = 5;
+int CLK2 = 6;
+int pushButton2 = 7;
 
 // timer counter
 float counter = 1;
@@ -11,27 +17,41 @@ unsigned long last_time = 0;
 int timec = 0;
 bool running = false;
 
+// precision counter
+int counter2 = 1;
+float precision_list[] = {1.0,1.0/3.0,1.0/6.0,1.0/9.0,1.0/12.0};
+
+// precisione f-stop
+float precision = precision_list[0];
+
+
 // pushbutton 1 last read
 unsigned long lastread = 0;
 
-// precisione f-stop
-float precision = 1.0/3.0;
+
 
 // istanza Rotary per encoder 1
 Rotary rotary1 = Rotary(DT, CLK);
 
+// encoder 2
+Rotary rotary2 = Rotary(DT2, CLK2);
+
 void setup() {
   Serial.begin(9600);
+  // attivo gli interrupt
   attachInterrupt(0, rotate1, CHANGE);
   attachInterrupt(1, rotate1, CHANGE);
-  // attivo la resistenza di pullup sul
-  // pushbutton dell'encoder 1
+  
+  // attivo la resistenza di pullup sui
+  // pushbutton
   pinMode(pushButton1, INPUT);
   digitalWrite(pushButton1, HIGH);
+  pinMode(pushButton2, INPUT);
+  digitalWrite(pushButton2, HIGH);
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
+  // lettura bottone encoder 1
   int reading = digitalRead(pushButton1);
   if (reading == LOW){
     // debouncing
@@ -42,6 +62,7 @@ void loop() {
       }
     }
   }
+  rotate2();
   countdown(); 
 }
 
@@ -82,4 +103,23 @@ void rotate1() {
     }
     Serial.println(counter);
   }
+}
+
+void rotate2(){
+  unsigned char result = rotary2.process();
+  if (result == DIR_CW) {
+    counter2++;
+    if (counter2 > 4) {
+      counter2 = 4;
+    }
+    Serial.println(counter2);
+  } else if (result == DIR_CCW) {
+    counter2--;
+    if (counter2 < 0) {
+      counter2 = 0;
+    }
+    Serial.println(counter2);
+  }  
+  precision = precision_list[counter2];
+  //Serial.println(precision);
 }
