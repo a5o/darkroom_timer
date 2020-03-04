@@ -17,6 +17,13 @@ int pushButton2 = 7;
 // buzzer pin
 int buzzer = 8;
 
+// main button pin
+
+int startButton = 9;
+
+// led pin
+
+int led = 10;
 
 // timer counter
 float counter = 1;
@@ -34,7 +41,13 @@ float precision = precision_list[0];
 float last_precision = -1.0;
 
 // pushbutton 1 last read
-unsigned long lastread = 0;
+unsigned long lastread1 = 0;
+
+// pushbutton 2 last read
+unsigned long lastread2 = 0;
+
+// pushbutton start last read
+unsigned long lastread3 = 0;
 
 // istanza Rotary per encoder 1
 Rotary rotary1 = Rotary(DT, CLK);
@@ -63,17 +76,37 @@ void setup() {
   digitalWrite(pushButton1, HIGH);
   pinMode(pushButton2, INPUT);
   digitalWrite(pushButton2, HIGH);
+  pinMode(startButton, INPUT_PULLUP);
 }
 
 void loop() {
   // lettura bottone encoder 1
-  int reading = digitalRead(pushButton1);
-  if (reading == LOW){
+  int reading1 = digitalRead(pushButton1);
+  if (reading1 == LOW){
     // debouncing
-    if ((millis() - lastread) > 50){
+    if ((millis() - lastread1) > 250){
+      Serial.println("button1");
+      lastread1 = millis();
+    }
+  }
+  // lettura bottone encoder 2
+  int reading2 = digitalRead(pushButton2);
+  if (reading2 == LOW){
+    // debouncing
+    if ((millis() - lastread2) > 250){
+      Serial.println("button2");
+      lastread2 = millis();
+    }
+  }
+  // lettura bottone start
+  int reading3 = digitalRead(startButton);
+  if (reading3 == LOW){
+    // debouncing
+    if ((millis() - lastread3) > 250){
+      Serial.println("button3");
       if (! running) {
         set_timer();
-        lastread = millis();
+        lastread3 = millis();
       }
     }
   }
@@ -100,6 +133,7 @@ void set_timer() {
   running = true;
   Serial.println("Starting timer");
   last_time = millis();
+  digitalWrite(led, HIGH);
   Serial.println(last_time);
 }
 
@@ -110,6 +144,7 @@ void countdown() {
     timec--;    
   }else if (running && timec == 0) {
     Serial.println(last_time);
+    digitalWrite(led, LOW);
     Serial.println("END");
     tone(buzzer, 1760, 50);
     running = false;
