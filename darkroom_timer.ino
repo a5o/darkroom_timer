@@ -1,5 +1,7 @@
 #include <Rotary.h>
-
+#include <Wire.h>
+#include <LCD.h>
+#include <LiquidCrystal_I2C.h>
 
 // input pins rotary encoder 1 
 int DT = 2;
@@ -18,6 +20,7 @@ int buzzer = 8;
 
 // timer counter
 float counter = 1;
+float last_counter = -1.0;
 unsigned long last_time = 0;
 int timec = 0;
 bool running = false;
@@ -28,6 +31,7 @@ float precision_list[] = {1.0,1.0/3.0,1.0/6.0,1.0/9.0,1.0/12.0};
 
 // precisione f-stop
 float precision = precision_list[0];
+float last_precision = -1.0;
 
 // pushbutton 1 last read
 unsigned long lastread = 0;
@@ -38,8 +42,17 @@ Rotary rotary1 = Rotary(DT, CLK);
 // encoder 2
 Rotary rotary2 = Rotary(DT2, CLK2);
 
+LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE); 
+
 void setup() {
   Serial.begin(9600);
+  lcd.begin(16, 2); 
+  lcd.clear();
+  lcd.setCursor(0, 0); 
+  lcd.print("Timer"); 
+  //lcd.setCursor( 0, 1 ); 
+  //lcd.print(">16x2 & FC-113!<");
+  lcd.setBacklight(HIGH);
   // attivo gli interrupt per l'encoder 1
   attachInterrupt(0, rotate1, CHANGE);
   attachInterrupt(1, rotate1, CHANGE);
@@ -66,6 +79,19 @@ void loop() {
   }
   rotate2();
   countdown(); 
+  if ((counter != last_counter) | (precision != last_precision)) { 
+    Serial.println(counter);
+    Serial.println(precision);
+    lcd.clear();
+    lcd.setCursor(0, 0); 
+    lcd.print("Secondi ");
+    lcd.print(counter); 
+    lcd.setCursor( 0, 1 ); 
+    lcd.print("Precisione ");
+    lcd.print(precision);
+    last_counter = counter;
+    last_precision = precision;
+  }
 }
 
 void set_timer() {
@@ -85,7 +111,7 @@ void countdown() {
   }else if (running && timec == 0) {
     Serial.println(last_time);
     Serial.println("END");
-    tone(buzzer, 1760, 250);
+    tone(buzzer, 1760, 50);
     running = false;
   }
 }
@@ -97,14 +123,14 @@ void rotate1() {
     //counter++;
     counter = counter*pow(2,precision);
     //Serial.println(precision);
-    Serial.println(counter);
+    //Serial.println(counter);
   } else if (result == DIR_CCW) {
     //counter--;
     counter = counter/pow(2,precision);
     if (counter < 1) {
       counter = 1;
     }
-    Serial.println(counter);
+    //Serial.println(counter);
   }
 }
 
@@ -115,13 +141,13 @@ void rotate2(){
     if (counter2 > 4) {
       counter2 = 4;
     }
-    Serial.println(counter2);
+    //Serial.println(counter2);
   } else if (result == DIR_CCW) {
     counter2--;
     if (counter2 < 0) {
       counter2 = 0;
     }
-    Serial.println(counter2);
+    //Serial.println(counter2);
   }  
   precision = precision_list[counter2];
   //Serial.println(precision);
