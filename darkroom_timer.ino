@@ -34,10 +34,11 @@ bool running = false;
 
 // precision counter
 int counter2 = 1;
-float precision_list[] = {1.0,1.0/3.0,1.0/6.0,1.0/9.0,1.0/12.0};
+float precision_list[] = {1.0,3.0,6.0,9.0,12.0};
+//String precision_labels[] = {"1","1/3","1/6","1/9","1/12"};
 
 // precisione f-stop
-float precision = precision_list[0];
+float precision = 1/precision_list[0];
 float last_precision = -1.0;
 
 // pushbutton 1 last read
@@ -48,6 +49,11 @@ unsigned long lastread2 = 0;
 
 // pushbutton start last read
 unsigned long lastread3 = 0;
+
+// modes
+int mode = 0;
+int last_mode = -1;
+int nmodes = 2;
 
 // istanza Rotary per encoder 1
 Rotary rotary1 = Rotary(DT, CLK);
@@ -67,8 +73,8 @@ void setup() {
   //lcd.print(">16x2 & FC-113!<");
   lcd.setBacklight(HIGH);
   // attivo gli interrupt per l'encoder 1
-  attachInterrupt(0, rotate1, CHANGE);
-  attachInterrupt(1, rotate1, CHANGE);
+  //attachInterrupt(0, rotate1, CHANGE);
+  //attachInterrupt(1, rotate1, CHANGE);
   
   // attivo la resistenza di pullup sui
   // pushbutton
@@ -85,7 +91,12 @@ void loop() {
   if (reading1 == LOW){
     // debouncing
     if ((millis() - lastread1) > 250){
-      Serial.println("button1");
+      //Serial.println("button1");
+      mode += 1;
+      if (mode > nmodes-1) {
+        mode = nmodes-1;
+      }
+      Serial.println(mode);
       lastread1 = millis();
     }
   }
@@ -94,7 +105,12 @@ void loop() {
   if (reading2 == LOW){
     // debouncing
     if ((millis() - lastread2) > 250){
-      Serial.println("button2");
+      //Serial.println("button2");
+      mode -= 1;
+      if (mode < 0){
+        mode = 0;
+      }
+      Serial.println(mode);
       lastread2 = millis();
     }
   }
@@ -105,36 +121,53 @@ void loop() {
     if ((millis() - lastread3) > 250){
       Serial.println("button3");
       if (! running) {
-        set_timer();
+        start_lamp();
         lastread3 = millis();
       }
     }
   }
+  rotate1();
   rotate2();
-  countdown(); 
-  if ((counter != last_counter) | (precision != last_precision)) { 
-    Serial.println(counter);
-    Serial.println(precision);
-    lcd.clear();
-    lcd.setCursor(0, 0); 
-    lcd.print("Secondi ");
-    lcd.print(counter); 
-    lcd.setCursor( 0, 1 ); 
-    lcd.print("Precisione ");
-    lcd.print(precision);
-    last_counter = counter;
-    last_precision = precision;
+  switch (mode) {
+    case 0:
+      precision = 1/precision_list[counter2];
+      if ((counter != last_counter) | (precision != last_precision) | (mode != last_mode)) { 
+        lcd.clear();
+        lcd.setCursor(0, 0); 
+        lcd.print("Normal"); 
+        lcd.setCursor( 0, 1 ); 
+        lcd.print(counter);
+        lcd.print(" f:1/");
+        String precision_label = String(precision_list[counter2]);
+        precision_label.replace(".00","");
+        lcd.print(precision_label);
+        last_counter = counter;
+        last_precision = precision;
+        last_mode = mode;
+      }
+      countdown();
+      break;  
+    case 1:
+      if (mode != last_mode) {
+        lcd.clear();
+        lcd.setCursor(0, 0); 
+        lcd.print("Strip"); 
+        lcd.setCursor( 0, 1 ); 
+        last_mode = mode;  
+      } 
+      break;     
   }
+
 }
 
-void set_timer() {
+void start_lamp() {
   timec = counter*10;
   //Serial.println(timec);
   running = true;
-  Serial.println("Starting timer");
+  //Serial.println("Starting timer");
   last_time = millis();
   digitalWrite(led, HIGH);
-  Serial.println(last_time);
+  //Serial.println(last_time);
 }
 
 void countdown() {
@@ -143,10 +176,10 @@ void countdown() {
     last_time = current_time;
     timec--;    
   }else if (running && timec == 0) {
-    Serial.println(last_time);
+    //Serial.println(last_time);
     digitalWrite(led, LOW);
     Serial.println("END");
-    tone(buzzer, 1760, 50);
+    //tone(buzzer, 1760, 50);
     running = false;
   }
 }
@@ -156,16 +189,24 @@ void rotate1() {
   unsigned char result = rotary1.process();
   if (result == DIR_CW) {
     //counter++;
-    counter = counter*pow(2,precision);
-    //Serial.println(precision);
-    //Serial.println(counter);
+    switch (mode){
+      case 0:
+        counter = counter*pow(2,precision);
+        if (counter > 60) {
+          counter = 60;
+        }
+        break;
+    }  
   } else if (result == DIR_CCW) {
     //counter--;
-    counter = counter/pow(2,precision);
-    if (counter < 1) {
-      counter = 1;
+    switch (mode){
+      case 0:
+        counter = counter/pow(2,precision);
+        if (counter < 1) {
+          counter = 1;
+        }
+        break;
     }
-    //Serial.println(counter);
   }
 }
 
@@ -173,17 +214,25 @@ void rotate2(){
   unsigned char result = rotary2.process();
   if (result == DIR_CW) {
     counter2++;
-    if (counter2 > 4) {
-      counter2 = 4;
+    switch (mode){
+      case 0:
+        if (counter2 > 4) {
+          counter2 = 4;
+        }
+        break;
     }
     //Serial.println(counter2);
   } else if (result == DIR_CCW) {
     counter2--;
-    if (counter2 < 0) {
-      counter2 = 0;
+    switch (mode){
+      case 0:
+        if (counter2 > 4) {
+          counter2 = 4;
+        }
+        if (counter2 < 0) {
+          counter2 = 0;
+        }
+        break;
     }
-    //Serial.println(counter2);
-  }  
-  precision = precision_list[counter2];
-  //Serial.println(precision);
+  }   
 }
