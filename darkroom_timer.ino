@@ -31,6 +31,8 @@ float last_counter = -1.0;
 unsigned long last_time = 0;
 int timec = 0;
 bool running = false;
+unsigned long start_strip;
+int strip_step;
 
 // precision counter
 int counter2 = 1;
@@ -110,15 +112,15 @@ void loop() {
       break;  
     case 1:
       float fstops[6];
+      calc_fstops(6,precision,counter,fstops);
       if ((counter != last_counter) | (precision != last_precision) | (mode != last_mode)) {
         last_counter = counter;
         last_precision = precision;
         last_mode = mode;
-        calc_fstops(6,precision,counter,fstops);
-        //Serial.println("F-stops:");
-        //for (int i=0;i<6;i++) {
-        //  Serial.println(fstops[i]);
-        //}
+        Serial.println("F-stops:");
+        for (int i=0;i<6;i++) {
+          Serial.println(fstops[i]);
+        }
         lcd.clear();
         lcd.setCursor(0, 0); 
         lcd.print("Strip 6 f:1/"); 
@@ -128,21 +130,7 @@ void loop() {
         lcd.print(" -> ");
         lcd.print(fstops[5]);
       } 
-      int i;
-      if (running) {
-        for (int i=0;i<6;i++) {
-          Serial.println(fstops[i]);
-        }
-        Serial.println("Start timer");
-        digitalWrite(led,HIGH);
-        for (i=0;i<6;i++) {
-          delay(fstops[i]*1000);
-          tone(buzzer, 1760, 50);
-          Serial.println(fstops[i]);
-        }
-      digitalWrite(led,LOW);
-      running = false; 
-      }
+      strip(fstops,6);
       break;     
   }
 }
@@ -160,25 +148,20 @@ void calc_fstops(int steps, float increment, float basetime,float *fstops) {
 }
 
 void strip(float *fstops, int n){
-  int i;
-  if (running) {
-    for (int i=0;i<6;i++) {
-      Serial.println(fstops[i]);
-    }
-    Serial.println("Start timer");
-    digitalWrite(led,HIGH);
-    for (i=0;i<n;i++) {
-      delay(fstops[i]*1000);
-      tone(buzzer, 1760, 50);
-      Serial.println(fstops[i]);
-    }
-    digitalWrite(led,LOW);
+  unsigned long current_time = millis();
+  if (running && strip_step < n && (current_time - start_strip >= fstops[strip_step]*1000)) {
+    Serial.println(fstops[strip_step]);
+    strip_step++;
+    tone(buzzer, 1760, 50);
+  }else if (running && strip_step == n) {
+      digitalWrite(led,LOW);
+      Serial.println("END");
     running = false; 
   }
 }
 
 void countdown() {
-  unsigned int current_time = millis();
+  unsigned long current_time = millis();
   if (running && timec > 0 && ((current_time - last_time >= 100))) {
     last_time = current_time;
     timec--;    
@@ -238,7 +221,11 @@ void button3() {
             break;
           case 1:
             running = true;
+            lastread3 = millis();
+            strip_step = 0;
             Serial.println("Starting timer");
+            start_strip = millis();
+            digitalWrite(led,HIGH);
             break;
         }
 
