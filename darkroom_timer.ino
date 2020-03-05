@@ -35,7 +35,6 @@ bool running = false;
 // precision counter
 int counter2 = 1;
 float precision_list[] = {1.0,3.0,6.0,9.0,12.0};
-//String precision_labels[] = {"1","1/3","1/6","1/9","1/12"};
 
 // precisione f-stop
 float precision = 1/precision_list[0];
@@ -67,10 +66,6 @@ void setup() {
   Serial.begin(9600);
   lcd.begin(16, 2); 
   lcd.clear();
-  lcd.setCursor(0, 0); 
-  lcd.print("Timer"); 
-  //lcd.setCursor( 0, 1 ); 
-  //lcd.print(">16x2 & FC-113!<");
   lcd.setBacklight(HIGH);
   // attivo gli interrupt per l'encoder 1
   //attachInterrupt(0, rotate1, CHANGE);
@@ -86,113 +81,100 @@ void setup() {
 }
 
 void loop() {
-  // lettura bottone encoder 1
-  int reading1 = digitalRead(pushButton1);
-  if (reading1 == LOW){
-    // debouncing
-    if ((millis() - lastread1) > 250){
-      //Serial.println("button1");
-      mode += 1;
-      if (mode > nmodes-1) {
-        mode = nmodes-1;
-      }
-      Serial.println(mode);
-      lastread1 = millis();
-    }
+  if (! running) {
+    button1();
+    button2();
+    button3();
+    // lettura rotary encoders
+    rotate1();
+    rotate2();
   }
-  // lettura bottone encoder 2
-  int reading2 = digitalRead(pushButton2);
-  if (reading2 == LOW){
-    // debouncing
-    if ((millis() - lastread2) > 250){
-      //Serial.println("button2");
-      mode -= 1;
-      if (mode < 0){
-        mode = 0;
-      }
-      Serial.println(mode);
-      lastread2 = millis();
-    }
-  }
-  // lettura bottone start
-  int reading3 = digitalRead(startButton);
-  if (reading3 == LOW){
-    // debouncing
-    if ((millis() - lastread3) > 250){
-      Serial.println("button3");
-      if (! running) {
-        start_lamp();
-        lastread3 = millis();
-      }
-    }
-  }
-  // lettura rotary encoders
-  rotate1();
-  rotate2();
-  
+  precision = 1/precision_list[counter2];
+  String precision_label = String(precision_list[counter2]);
+  precision_label.replace(".00","");
   switch (mode) {
-    case 0:
-      precision = 1/precision_list[counter2];
+    case 0:  
       if ((counter != last_counter) | (precision != last_precision) | (mode != last_mode)) { 
+        last_counter = counter;
+        last_precision = precision;
+        last_mode = mode;
         lcd.clear();
         lcd.setCursor(0, 0); 
         lcd.print("Normal"); 
         lcd.setCursor( 0, 1 ); 
         lcd.print(counter);
         lcd.print(" f:1/");
-        String precision_label = String(precision_list[counter2]);
-        precision_label.replace(".00","");
         lcd.print(precision_label);
-        last_counter = counter;
-        last_precision = precision;
-        last_mode = mode;
       }
       countdown();
       break;  
     case 1:
-      precision = 1/precision_list[counter2];
+      float fstops[6];
       if ((counter != last_counter) | (precision != last_precision) | (mode != last_mode)) {
         last_counter = counter;
         last_precision = precision;
-        last_mode = mode;  
-        float fstops[6];
+        last_mode = mode;
         calc_fstops(6,precision,counter,fstops);
-        Serial.println("F-stops:");
-        for (int i=0;i<6;i++) {
-          Serial.println(fstops[i]);
-        }
+        //Serial.println("F-stops:");
+        //for (int i=0;i<6;i++) {
+        //  Serial.println(fstops[i]);
+        //}
         lcd.clear();
         lcd.setCursor(0, 0); 
         lcd.print("Strip 6 f:1/"); 
-        String precision_label = String(precision_list[counter2]);
-        precision_label.replace(".00","");
         lcd.print(precision_label);
         lcd.setCursor( 0, 1 ); 
         lcd.print(fstops[0]);
         lcd.print(" -> ");
         lcd.print(fstops[5]);
       } 
+      int i;
+      if (running) {
+        for (int i=0;i<6;i++) {
+          Serial.println(fstops[i]);
+        }
+        Serial.println("Start timer");
+        digitalWrite(led,HIGH);
+        for (i=0;i<6;i++) {
+          delay(fstops[i]*1000);
+          tone(buzzer, 1760, 50);
+          Serial.println(fstops[i]);
+        }
+      digitalWrite(led,LOW);
+      running = false; 
+      }
       break;     
   }
 }
 
-void calc_fstops(int steps, float increment, float basetime,float* fstops) {
+
+void calc_fstops(int steps, float increment, float basetime,float *fstops) {
   int i;
   float time;
   time = basetime;
-  fstops[0] = time;
-  for (i=1;i<steps;i++) {
+  //fstops[0] = time;
+  for (i=0;i<steps;i++) {
     time = time*pow(2,increment);
     fstops[i] = time;
   }
 }
 
-void start_lamp() {
-  timec = counter*10;
-  running = true;
-  Serial.println("Starting timer");
-  last_time = millis();
-  digitalWrite(led, HIGH);
+void strip(float *fstops, int n){
+  int i;
+  if (running) {
+    for (int i=0;i<6;i++) {
+      Serial.println(fstops[i]);
+    }
+    Serial.println("Start timer");
+    digitalWrite(led,HIGH);
+    for (i=0;i<n;i++) {
+      delay(fstops[i]*1000);
+      tone(buzzer, 1760, 50);
+      Serial.println(fstops[i]);
+    }
+    digitalWrite(led,LOW);
+    running = false; 
+  }
 }
 
 void countdown() {
@@ -209,11 +191,65 @@ void countdown() {
   }
 }
 
+void button1() {
+    // lettura bottone encoder 1
+    int reading1 = digitalRead(pushButton1);
+    if (reading1 == LOW){
+      // debouncing
+      if ((millis() - lastread1) > 250){
+        mode += 1;
+        if (mode > nmodes-1) {
+          mode = nmodes-1;
+        }
+        lastread1 = millis();
+      }
+    }
+}
+
+void button2() {
+      // lettura bottone encoder 2
+    int reading2 = digitalRead(pushButton2);
+    if (reading2 == LOW){
+      // debouncing
+      if ((millis() - lastread2) > 250){
+        mode -= 1;
+        if (mode < 0){
+          mode = 0;
+        }
+        lastread2 = millis();
+      }
+    }
+}
+
+void button3() {
+    // lettura bottone start
+    int reading3 = digitalRead(startButton);
+    if (reading3 == LOW){
+      // debouncing
+      if ((millis() - lastread3) > 250){
+        switch (mode) {
+          case 0:
+            timec = counter*10;
+            running = true;
+            Serial.println("Starting timer");
+            last_time = millis();
+            digitalWrite(led, HIGH);
+            lastread3 = millis();
+            break;
+          case 1:
+            running = true;
+            Serial.println("Starting timer");
+            break;
+        }
+
+      }
+    }
+}
+
 // rotate is called anytime the rotary inputs change state.
 void rotate1() {
   unsigned char result = rotary1.process();
   if (result == DIR_CW) {
-    //counter++;
     switch (mode){
       case 0:
       case 1:
@@ -224,7 +260,6 @@ void rotate1() {
         break;
     }  
   } else if (result == DIR_CCW) {
-    //counter--;
     switch (mode){
       case 0:
       case 1:
