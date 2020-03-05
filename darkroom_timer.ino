@@ -126,8 +126,10 @@ void loop() {
       }
     }
   }
+  // lettura rotary encoders
   rotate1();
   rotate2();
+  
   switch (mode) {
     case 0:
       precision = 1/precision_list[counter2];
@@ -148,26 +150,49 @@ void loop() {
       countdown();
       break;  
     case 1:
-      if (mode != last_mode) {
+      precision = 1/precision_list[counter2];
+      if ((counter != last_counter) | (precision != last_precision) | (mode != last_mode)) {
+        last_counter = counter;
+        last_precision = precision;
+        last_mode = mode;  
+        float fstops[6];
+        calc_fstops(6,precision,counter,fstops);
+        Serial.println("F-stops:");
+        for (int i=0;i<6;i++) {
+          Serial.println(fstops[i]);
+        }
         lcd.clear();
         lcd.setCursor(0, 0); 
-        lcd.print("Strip"); 
+        lcd.print("Strip 6 f:1/"); 
+        String precision_label = String(precision_list[counter2]);
+        precision_label.replace(".00","");
+        lcd.print(precision_label);
         lcd.setCursor( 0, 1 ); 
-        last_mode = mode;  
+        lcd.print(fstops[0]);
+        lcd.print(" -> ");
+        lcd.print(fstops[5]);
       } 
       break;     
   }
+}
 
+void calc_fstops(int steps, float increment, float basetime,float* fstops) {
+  int i;
+  float time;
+  time = basetime;
+  fstops[0] = time;
+  for (i=1;i<steps;i++) {
+    time = time*pow(2,increment);
+    fstops[i] = time;
+  }
 }
 
 void start_lamp() {
   timec = counter*10;
-  //Serial.println(timec);
   running = true;
-  //Serial.println("Starting timer");
+  Serial.println("Starting timer");
   last_time = millis();
   digitalWrite(led, HIGH);
-  //Serial.println(last_time);
 }
 
 void countdown() {
@@ -191,6 +216,7 @@ void rotate1() {
     //counter++;
     switch (mode){
       case 0:
+      case 1:
         counter = counter*pow(2,precision);
         if (counter > 60) {
           counter = 60;
@@ -201,6 +227,7 @@ void rotate1() {
     //counter--;
     switch (mode){
       case 0:
+      case 1:
         counter = counter/pow(2,precision);
         if (counter < 1) {
           counter = 1;
@@ -216,6 +243,7 @@ void rotate2(){
     counter2++;
     switch (mode){
       case 0:
+      case 1:
         if (counter2 > 4) {
           counter2 = 4;
         }
@@ -226,6 +254,7 @@ void rotate2(){
     counter2--;
     switch (mode){
       case 0:
+      case 1:
         if (counter2 > 4) {
           counter2 = 4;
         }
