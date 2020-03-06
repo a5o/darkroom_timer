@@ -33,6 +33,7 @@ int timec = 0;
 bool running = false;
 unsigned long start_strip;
 int strip_step;
+char unsigned nsteps = 6;
 
 // precision counter
 int counter2 = 1;
@@ -54,7 +55,7 @@ unsigned long lastread3 = 0;
 // modes
 int mode = 0;
 int last_mode = -1;
-int nmodes = 2;
+int nmodes = 3;
 
 // istanza Rotary per encoder 1
 Rotary rotary1 = Rotary(DT, CLK);
@@ -95,7 +96,8 @@ void loop() {
   String precision_label = String(precision_list[counter2]);
   precision_label.replace(".00","");
   switch (mode) {
-    case 0:  
+    case 0: //normal mode
+    {
       if ((counter != last_counter) | (precision != last_precision) | (mode != last_mode)) { 
         last_counter = counter;
         last_precision = precision;
@@ -110,28 +112,46 @@ void loop() {
       }
       countdown();
       break;  
-    case 1:
-      float fstops[6];
-      calc_fstops(6,precision,counter,fstops);
+    }
+    case 1: // strip mode
+    {
+      float fstops[nsteps];
+      calc_fstops(nsteps,precision,counter,fstops);
       if ((counter != last_counter) | (precision != last_precision) | (mode != last_mode)) {
         last_counter = counter;
         last_precision = precision;
         last_mode = mode;
         Serial.println("F-stops:");
-        for (int i=0;i<6;i++) {
+        for (int i=0;i<nsteps;i++) {
           Serial.println(fstops[i]);
         }
         lcd.clear();
         lcd.setCursor(0, 0); 
-        lcd.print("Strip 6 f:1/"); 
+        lcd.print("Strip ");
+        lcd.print(nsteps);
+        lcd.print(" f:1/"); 
         lcd.print(precision_label);
         lcd.setCursor( 0, 1 ); 
         lcd.print(fstops[0]);
         lcd.print(" -> ");
-        lcd.print(fstops[5]);
+        lcd.print(fstops[nsteps-1]);
       } 
-      strip(fstops,6);
-      break;     
+      strip(fstops,nsteps);
+      break;
+    } 
+    case 2: //configuration mode
+    {
+      if ((counter != last_counter) | (precision != last_precision) | (mode != last_mode)) {
+        last_counter = counter;
+        last_precision = precision;
+        last_mode = mode;
+        lcd.clear();
+        lcd.setCursor(0, 0);
+        lcd.print("Config");
+        lcd.setCursor(0, 1);
+      }
+      break;
+    }
   }
 }
 
@@ -140,8 +160,8 @@ void calc_fstops(int steps, float increment, float basetime,float *fstops) {
   int i;
   float time;
   time = basetime;
-  //fstops[0] = time;
-  for (i=0;i<steps;i++) {
+  fstops[0] = time;
+  for (i=1;i<steps;i++) {
     time = time*pow(2,increment);
     fstops[i] = time;
   }
@@ -150,9 +170,9 @@ void calc_fstops(int steps, float increment, float basetime,float *fstops) {
 void strip(float *fstops, int n){
   unsigned long current_time = millis();
   if (running && strip_step < n && (current_time - start_strip >= fstops[strip_step]*1000)) {
+    tone(buzzer, 1760, 50);
     Serial.println(fstops[strip_step]);
     strip_step++;
-    tone(buzzer, 1760, 50);
   }else if (running && strip_step == n) {
       digitalWrite(led,LOW);
       Serial.println("END");
@@ -184,6 +204,7 @@ void button1() {
         if (mode > nmodes-1) {
           mode = nmodes-1;
         }
+        Serial.println(mode);
         lastread1 = millis();
       }
     }
