@@ -41,6 +41,12 @@ bool refresh_strip = false;
 int counter2 = 1;
 float precision_list[] = {1.0,3.0,6.0,9.0,12.0};
 
+// burn counter
+float counter3 = 1;
+float last_counter3 = 0;
+int counter4 = 1;
+int last_counter4 = 0;
+
 // precisione f-stop
 float precision = 1/precision_list[0];
 float last_precision = -1.0;
@@ -124,10 +130,10 @@ void loop() {
         last_precision = precision;
         last_mode = mode;
         refresh_strip = false;
-        Serial.println("F-stops:");
-        for (int i=0;i<nsteps;i++) {
-          Serial.println(fstops[i]);
-        }
+        //Serial.println("F-stops:");
+        //for (int i=0;i<nsteps;i++) {
+        //  Serial.println(fstops[i]);
+        //}
         lcd.clear();
         lcd.setCursor(0, 0); 
         lcd.print("Strip ");
@@ -145,15 +151,27 @@ void loop() {
     } 
     case 2: //burn mode
     {
-      if ((counter != last_counter) | (precision != last_precision) | (mode != last_mode)) {
-        last_counter = counter;
+      if (mode != last_mode) {
+        counter3 = counter;
+      }
+      if ((counter3 != last_counter3) | (counter4 != last_counter4) | (precision != last_precision) | (mode != last_mode)) {
+        last_counter3 = counter3;
+        last_counter4 = counter4;
         last_precision = precision;
         last_mode = mode;
+        //Serial.println(counter);
         lcd.clear();
         lcd.setCursor(0, 0);
-        lcd.print("Burn");
+        lcd.print("Burn +");
+        lcd.print(counter4);
+        lcd.print("/");
+        lcd.print(precision_label);
         lcd.setCursor(0, 1);
+        lcd.print(counter3);
+        lcd.print(" -> ");
+        lcd.print(counter3*pow(2,counter4*precision));
       }
+      burn();
       break;
     }
   }
@@ -180,8 +198,8 @@ void strip(float *fstops, int n){
   }
    
   if (running && strip_step <= n && (current_time - start_strip >= current_step_time)) {
-    Serial.println(fstops[strip_step]);
-    Serial.println(current_step_time);
+    //Serial.println(fstops[strip_step]);
+    //Serial.println(current_step_time);
     strip_step++;
     digitalWrite(led,LOW);
     running = false;
@@ -194,10 +212,10 @@ void strip(float *fstops, int n){
       lcd.print("/");
       lcd.print(n);
       lcd.setCursor( 0, 1 );
-      lcd.print("completed");
+      lcd.print("Push START");
     }else {
       tone(buzzer, 1760, 150);
-      Serial.println("END");
+      //Serial.println("END");
       lcd.clear();
       lcd.setCursor(0, 0); 
       lcd.print("All steps ");
@@ -207,14 +225,21 @@ void strip(float *fstops, int n){
       refresh_strip = true;
     }
   }
-  //}else if (running && strip_step == n) {
-    //tone(buzzer, 1760, 50);
-    //strip_step = 0;
-    //lcd.setCursor( 0, 1 ); 
-    //lcd.print("END");
-    //delay(500);
-    //refresh_strip = true;
-  //}
+}
+
+void burn() {
+  unsigned long current_time = millis();
+  if (running && timec > 0 && ((current_time - last_time >= 100))) {
+    last_time = current_time;
+    timec--;    
+  }else if (running && timec == 0) {
+    //Serial.println(last_time);
+    digitalWrite(led, LOW);
+    Serial.println("END");
+    tone(buzzer, 1760, 150);
+    running = false;
+    counter3 = counter3*pow(2,counter4*precision);
+  }
 }
 
 void countdown() {
@@ -225,7 +250,7 @@ void countdown() {
   }else if (running && timec == 0) {
     //Serial.println(last_time);
     digitalWrite(led, LOW);
-    Serial.println("END");
+    //Serial.println("END");
     tone(buzzer, 1760, 150);
     running = false;
   }
@@ -241,7 +266,7 @@ void button1() {
         if (mode > nmodes-1) {
           mode = nmodes-1;
         }
-        Serial.println(mode);
+        //Serial.println(mode);
         lastread1 = millis();
       }
     }
@@ -270,20 +295,33 @@ void button3() {
       if ((millis() - lastread3) > 250){
         switch (mode) {
           case 0:
+          {
             timec = counter*10;
             running = true;
-            Serial.println("Starting timer");
+            //Serial.println("Starting timer");
             last_time = millis();
             digitalWrite(led, HIGH);
             lastread3 = millis();
+          }
             break;
           case 1:
+          {
             running = true;
             lastread3 = millis();
             //strip_step = 0;
-            Serial.println("Starting timer");
+            //Serial.println("Starting timer");
             start_strip = millis();
             digitalWrite(led,HIGH);
+          }
+            break;
+          case 2:
+          {
+            Serial.println("Starting timer");
+            running = true;
+            lastread3 = millis();
+            timec = (counter3*pow(2,counter4*precision)-counter3)*10;
+            digitalWrite(led, HIGH);
+          }
             break;
         }
 
@@ -303,6 +341,12 @@ void rotate1() {
           counter = 60;
         }
         break;
+      case 2:
+        counter4++;
+        if (counter4 > 25) {
+          counter4 = 25;
+        }
+        break;
     }  
   } else if (result == DIR_CCW) {
     switch (mode){
@@ -313,6 +357,11 @@ void rotate1() {
           counter = 1;
         }
         break;
+      case 2:
+        counter4--;
+        if (counter4 < 1){
+          counter4 = 1;
+        }
     }
   }
 }
@@ -324,6 +373,7 @@ void rotate2(){
     switch (mode){
       case 0:
       case 1:
+      case 2:
         if (counter2 > 4) {
           counter2 = 4;
         }
@@ -335,6 +385,7 @@ void rotate2(){
     switch (mode){
       case 0:
       case 1:
+      case 2:
         if (counter2 > 4) {
           counter2 = 4;
         }
