@@ -2,6 +2,7 @@
 #include <Wire.h>
 #include <LCD.h>
 #include <LiquidCrystal_I2C.h>
+#include <EEPROM.h>
 
 // input pins rotary encoder 1 
 int DT = 2;
@@ -31,25 +32,42 @@ float last_counter = -1.0;
 unsigned long last_time = 0;
 int timec = 0;
 bool running = false;
+
+// strip test
 unsigned long start_strip;
 int strip_step;
-char unsigned nsteps = 6;
+//char unsigned nsteps = 6;
 float current_step_time;
 bool refresh_strip = false;
 
 // precision counter
 int counter2 = 1;
-float precision_list[] = {1.0,3.0,6.0,9.0,12.0};
+float precision_list[] = {1.0,3.0,6.0,9.0};
 
-// burn counter
-float counter3 = 1;
-float last_counter3 = 0;
-int counter4 = 1;
-int last_counter4 = 0;
+// burn/dodge counter
+int counter3 = 1;
+int last_counter3 = 0;
+bool refresh_dodge = false;
+float burn_increments[] = {1.0/9,1.0/6,2.0/9,1.0/3,4.0/9,3.0/6,5.0/9,2.0/3,7.0/9,8.0/9,1.0,
+        1+1.0/9,1+1.0/6,1+2.0/9,1+1.0/3,1+4.0/9,1+3.0/6,1+5.0/9,1+2.0/3,1+7.0/9,1+8.0/9,2.0,
+        2+1.0/9,2+1.0/6,2+2.0/9,2+1.0/3,2+4.0/9,2+3.0/6,2+5.0/9,2+2.0/3,2+7.0/9,2+8.0/9,3.0};
+String burn_inc_labels[] = {"1/9","1/6","2/9","1/3","4/9","3/6","5/9","2/3","7/9","8/9","1.0",
+        "1&1/9","1&1/6","1&2/9","1&1/3","1&4/9","1&3/6","1&5/9","1&2/3","1&7/9","1&8/9","2.0",
+        "2&1/9","2&1/6","2&2/9","2&1/3","2&4/9","2&3/6","2&5/9","2&2/3","2&7/9","2&8/9","3.0"}; 
+
+// dodge
+bool dodge_finish = false;
 
 // precisione f-stop
 float precision = 1/precision_list[0];
 float last_precision = -1.0;
+
+// config
+char confi = 0;
+char last_confi = -1;
+String conf_labels[] = {"Strip steps","Dry down","Set defaults"};
+int conf_vals[] = {0,0,0};
+bool refresh_config = false;
 
 // pushbutton 1 last read
 unsigned long lastread1 = 0;
@@ -63,7 +81,7 @@ unsigned long lastread3 = 0;
 // modes
 int mode = 0;
 int last_mode = -1;
-int nmodes = 3;
+int nmodes = 5;
 
 // istanza Rotary per encoder 1
 Rotary rotary1 = Rotary(DT, CLK);
@@ -74,6 +92,7 @@ Rotary rotary2 = Rotary(DT2, CLK2);
 LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE); 
 
 void setup() {
+  read_config();
   Serial.begin(9600);
   lcd.begin(16, 2); 
   lcd.clear();
@@ -100,12 +119,12 @@ void loop() {
     rotate1();
     rotate2();
   }
-  precision = 1/precision_list[counter2];
-  String precision_label = String(precision_list[counter2]);
-  precision_label.replace(".00","");
   switch (mode) {
     case 0: //normal mode
     {
+      precision = 1/precision_list[counter2];
+      String precision_label = String(precision_list[counter2]);
+      precision_label.replace(".00","");
       if ((counter != last_counter) | (precision != last_precision) | (mode != last_mode)) { 
         last_counter = counter;
         last_precision = precision;
@@ -123,55 +142,112 @@ void loop() {
     }
     case 1: // strip mode
     {
-      float fstops[nsteps];
-      calc_fstops(nsteps,precision,counter,fstops);
+      precision = 1/precision_list[counter2];
+      String precision_label = String(precision_list[counter2]);
+      precision_label.replace(".00","");
+      float fstops[conf_vals[0]];
+      calc_fstops(conf_vals[0],precision,counter,fstops);
       if ((counter != last_counter) | (precision != last_precision) | (mode != last_mode) | (refresh_strip)) {
         last_counter = counter;
         last_precision = precision;
         last_mode = mode;
         refresh_strip = false;
         //Serial.println("F-stops:");
-        //for (int i=0;i<nsteps;i++) {
+        //for (int i=0;i<conf_vals[0];i++) {
         //  Serial.println(fstops[i]);
         //}
         lcd.clear();
         lcd.setCursor(0, 0); 
         lcd.print("Strip ");
-        lcd.print(nsteps);
+        lcd.print(conf_vals[0]);
         lcd.print(" f:1/"); 
         lcd.print(precision_label);
         lcd.setCursor( 0, 1 ); 
         lcd.print(fstops[0]);
         lcd.print(" -> ");
-        lcd.print(fstops[nsteps-1]);
+        lcd.print(fstops[conf_vals[0]-1]);
         strip_step = 0;
       } 
-      strip(fstops,nsteps);
+      strip(fstops,conf_vals[0]);
       break;
     } 
     case 2: //burn mode
     {
-      if (mode != last_mode) {
-        counter3 = counter;
-      }
-      if ((counter3 != last_counter3) | (counter4 != last_counter4) | (precision != last_precision) | (mode != last_mode)) {
+      if ((counter3 != last_counter3) | (mode != last_mode)) {
+        //last_counter = counter;
         last_counter3 = counter3;
-        last_counter4 = counter4;
-        last_precision = precision;
         last_mode = mode;
         //Serial.println(counter);
         lcd.clear();
         lcd.setCursor(0, 0);
         lcd.print("Burn +");
-        lcd.print(counter4);
-        lcd.print("/");
-        lcd.print(precision_label);
+        lcd.print(burn_inc_labels[counter3]);
         lcd.setCursor(0, 1);
-        lcd.print(counter3);
+        lcd.print(counter);
         lcd.print(" -> ");
-        lcd.print(counter3*pow(2,counter4*precision));
+        lcd.print(counter*pow(2,burn_increments[counter3]));
       }
       burn();
+      break;
+    }
+    case 3: //dodge mode
+    {
+      if ((counter3 != last_counter3) | (mode != last_mode) | (refresh_dodge)) {
+        dodge_finish = false;
+        last_counter3 = counter3;
+        last_mode = mode;
+        refresh_dodge = false;
+        //Serial.println(counter);
+        lcd.clear();
+        lcd.setCursor(0, 0);
+        lcd.print("Dodge -");
+        lcd.print(burn_inc_labels[counter3]);
+        lcd.setCursor(0, 1);
+        lcd.print(counter/pow(2,burn_increments[counter3]));
+        lcd.print(" -> ");
+        lcd.print(counter);    
+      }
+      dodge();
+      break;      
+    }
+    case 4: //config mode
+    {
+      if ((confi != last_confi) | (mode != last_mode) | (refresh_config)) {
+        refresh_config = false;
+        if (confi == 0) { // strip steps
+          if (conf_vals[confi] < 2) {
+            conf_vals[confi] = 2;
+          }else if (conf_vals[confi] > 10) {
+            conf_vals[confi] = 10;
+          }
+        }else if (confi == 1) { // dry down between 0 and 15
+          if (conf_vals[confi] <0) {
+            conf_vals[confi] = 0;
+          }else if (conf_vals[confi] >15) {
+            conf_vals[confi] = 15;
+          }
+        }
+        last_confi = confi;
+        last_mode = mode;
+        if (confi == 2) {
+          lcd.clear();
+          lcd.setCursor(0, 0);
+          lcd.print("To set defaults");
+          lcd.setCursor(0, 1);
+          lcd.print("press START");
+        }else{
+          lcd.clear();
+          lcd.setCursor(0, 0);
+          lcd.print("Config");
+          lcd.setCursor(0, 1);
+          lcd.print(conf_labels[confi]);
+          lcd.print(": ");
+          lcd.print(conf_vals[confi]);
+          if (confi == 1) {
+            lcd.print("%");
+          }
+        }
+      }
       break;
     }
   }
@@ -198,8 +274,8 @@ void strip(float *fstops, int n){
   }
    
   if (running && strip_step <= n && (current_time - start_strip >= current_step_time)) {
-    //Serial.println(fstops[strip_step]);
-    //Serial.println(current_step_time);
+    Serial.println(fstops[strip_step]);
+    Serial.println(current_step_time);
     strip_step++;
     digitalWrite(led,LOW);
     running = false;
@@ -212,7 +288,7 @@ void strip(float *fstops, int n){
       lcd.print("/");
       lcd.print(n);
       lcd.setCursor( 0, 1 );
-      lcd.print("Push START");
+      lcd.print("START for next");
     }else {
       tone(buzzer, 1760, 150);
       //Serial.println("END");
@@ -238,7 +314,33 @@ void burn() {
     Serial.println("END");
     tone(buzzer, 1760, 150);
     running = false;
-    counter3 = counter3*pow(2,counter4*precision);
+  }
+}
+
+void dodge() {
+  unsigned long current_time = millis();
+  if (running && timec > 0 && ((current_time - last_time >= 100))) {
+    last_time = current_time;
+    timec--;    
+  }else if (running && timec == 0) {
+    //Serial.println(last_time);
+    digitalWrite(led, LOW);
+    Serial.println("END");
+    //tone(buzzer, 1760, 150);
+    running = false;
+    if (dodge_finish) {
+      tone(buzzer, 1760, 150);
+      dodge_finish = false;
+      refresh_dodge = true;
+    }else{
+      tone(buzzer, 1319, 50);
+      dodge_finish = true;
+      lcd.clear();
+      lcd.setCursor(0, 0); 
+      lcd.print("Insert dodger");
+      lcd.setCursor( 0, 1 );
+      lcd.print("START to finish");
+    }
   }
 }
 
@@ -250,7 +352,7 @@ void countdown() {
   }else if (running && timec == 0) {
     //Serial.println(last_time);
     digitalWrite(led, LOW);
-    //Serial.println("END");
+    Serial.println("END");
     tone(buzzer, 1760, 150);
     running = false;
   }
@@ -294,37 +396,61 @@ void button3() {
       // debouncing
       if ((millis() - lastread3) > 250){
         switch (mode) {
-          case 0:
+          case 0: // normal mode
           {
-            timec = counter*10;
+            timec = (counter*10)*(100-conf_vals[1])/100; //correction for dry down
             running = true;
-            //Serial.println("Starting timer");
+            Serial.println("Starting timer");
             last_time = millis();
             digitalWrite(led, HIGH);
             lastread3 = millis();
           }
             break;
-          case 1:
+          case 1: //strip mode
           {
             running = true;
             lastread3 = millis();
             //strip_step = 0;
-            //Serial.println("Starting timer");
+            Serial.println("Starting timer");
             start_strip = millis();
             digitalWrite(led,HIGH);
           }
             break;
-          case 2:
+          case 2: //burn mode
           {
             Serial.println("Starting timer");
             running = true;
             lastread3 = millis();
-            timec = (counter3*pow(2,counter4*precision)-counter3)*10;
+            timec = (counter*pow(2,burn_increments[counter3])-counter)*10*(100-conf_vals[1])/100;
             digitalWrite(led, HIGH);
           }
             break;
+          case 3: // dodge mode
+          {
+            Serial.println("Starting timer");
+            running = true;
+            lastread3 = millis();
+            if (dodge_finish) {
+              timec = (counter-counter/pow(2,burn_increments[counter3]))*10*(100-conf_vals[1])/100;
+            }else{
+              timec = (counter/pow(2,burn_increments[counter3]))*10*(100-conf_vals[1])/100;
+            }
+            digitalWrite(led, HIGH);
+            break;
+          }
+          case 4: //config mode
+          {
+            Serial.println("Saving configuration");
+            lastread3 = millis();
+            if (confi == 2) {
+              save_defaults();
+              read_config();
+            }else{
+              EEPROM.write(confi,conf_vals[confi]); // only 100.000 cycles!!!
+            }
+            break;
+          }
         }
-
       }
     }
 }
@@ -341,11 +467,9 @@ void rotate1() {
           counter = 60;
         }
         break;
-      case 2:
-        counter4++;
-        if (counter4 > 25) {
-          counter4 = 25;
-        }
+      case 4:
+        conf_vals[confi]++;
+        refresh_config = true;
         break;
     }  
   } else if (result == DIR_CCW) {
@@ -357,11 +481,10 @@ void rotate1() {
           counter = 1;
         }
         break;
-      case 2:
-        counter4--;
-        if (counter4 < 1){
-          counter4 = 1;
-        }
+      case 4:
+        conf_vals[confi]--;
+        refresh_config = true;
+        break;
     }
   }
 }
@@ -369,30 +492,63 @@ void rotate1() {
 void rotate2(){
   unsigned char result = rotary2.process();
   if (result == DIR_CW) {
-    counter2++;
     switch (mode){
       case 0:
       case 1:
-      case 2:
-        if (counter2 > 4) {
-          counter2 = 4;
+        counter2++;
+        if (counter2 > 3) {
+          counter2 = 3;
         }
         break;
+      case 2:
+      case 3:
+        counter3++;
+        if (counter3 > 32) {
+          counter3 = 32;
+        }
+        break;
+      case 4:
+        confi++;
+        if (confi > 2) {
+          confi = 2;
+        }
     }
     //Serial.println(counter2);
   } else if (result == DIR_CCW) {
-    counter2--;
     switch (mode){
       case 0:
       case 1:
-      case 2:
-        if (counter2 > 4) {
-          counter2 = 4;
-        }
+        counter2--;
         if (counter2 < 0) {
           counter2 = 0;
         }
         break;
+      case 2:
+      case 3:
+        counter3--;
+        if (counter3 < 0) {
+          counter3 = 0;
+        }
+        break;
+      case 4:
+        confi--;
+        if (confi < 0) {
+          confi = 0;
+        }
     }
   }   
+}
+
+void read_config () {
+  int v1 = EEPROM.read(0);
+  int v2 = EEPROM.read(1);
+  conf_vals[0] = v1;
+  conf_vals[1] = v2;
+}
+
+void save_defaults () {
+  int v1 = 6;
+  int v2 = 0;
+  EEPROM.write(0,v1);
+  EEPROM.write(1,v2);
 }
