@@ -34,7 +34,6 @@ int timec = 0;
 bool running = false;
 
 // strip test
-unsigned long start_strip;
 int strip_step;
 //char unsigned nsteps = 6;
 float current_step_time;
@@ -273,7 +272,7 @@ void strip(float *fstops, int n){
     current_step_time = (fstops[strip_step]-fstops[strip_step-1])*1000;
   }
    
-  if (running && strip_step <= n && (current_time - start_strip >= current_step_time)) {
+  if (running && strip_step <= n && (current_time - start_time >= current_step_time)) {
     Serial.println(fstops[strip_step]);
     Serial.println(current_step_time);
     strip_step++;
@@ -415,7 +414,7 @@ void button3() {
             lastread3 = millis();
             //strip_step = 0;
             Serial.println("Starting timer");
-            start_strip = millis();
+            start_time = millis();
             digitalWrite(led,HIGH);
           }
             break;
