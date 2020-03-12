@@ -23,9 +23,10 @@ int buzzer = 8;
 
 int startButton = 9;
 
-// led pin
+// relay pins
 
-int led = 10;
+int rel1 = 10;
+int rel2 = 11;
 
 // timer counter
 float counter = 1;
@@ -102,6 +103,10 @@ void setup() {
   // attivo gli interrupt per l'encoder 1
   //attachInterrupt(0, rotate1, CHANGE);
   //attachInterrupt(1, rotate1, CHANGE);
+
+  // metto i relay in modalità HIGH (disattivi)
+  digitalWrite(rel1, HIGH);
+  //digitalWrite(rel2, HIGH);
   
   // attivo la resistenza di pullup sui
   // pushbutton
@@ -280,7 +285,7 @@ void strip(float *fstops, int n){
     Serial.println(current_step_time);
     #endif
     strip_step++;
-    digitalWrite(led,LOW);
+    digitalWrite(rel1,HIGH);
     running = false;
     if (strip_step < n) {
       tone(buzzer, 1319, 50);
@@ -311,7 +316,7 @@ void strip(float *fstops, int n){
 void burn() {
   unsigned long current_time = millis();
   if (running && ((current_time - start_time >= timec))) {
-    digitalWrite(led, LOW);
+    digitalWrite(rel1, HIGH);
     #ifdef DEBUG
     Serial.println("END");
     #endif
@@ -323,7 +328,7 @@ void burn() {
 void dodge() {
   unsigned long current_time = millis();
   if (running && ((current_time - start_time >= timec))) {
-    digitalWrite(led, LOW);
+    digitalWrite(rel1, HIGH);
     #ifdef DEBUG
     Serial.println("END");
     #endif
@@ -347,7 +352,7 @@ void dodge() {
 void countdown() {
   unsigned long current_time = millis();
   if (running && ((current_time - start_time >= timec))) {  
-    digitalWrite(led, LOW);
+    digitalWrite(rel1, HIGH);
     #ifdef DEBUG
     Serial.println("END");
     #endif
@@ -401,7 +406,7 @@ void button3() {
             Serial.println("Starting timer");
             #endif
             start_time = millis();
-            digitalWrite(led, HIGH);
+            digitalWrite(rel1, LOW);
             lastread3 = millis();
           }
             break;
@@ -414,7 +419,7 @@ void button3() {
             Serial.println("Starting timer");
             #endif
             start_time = millis();
-            digitalWrite(led,HIGH);
+            digitalWrite(rel1,LOW);
           }
             break;
           case 2: //burn mode
@@ -426,7 +431,7 @@ void button3() {
             lastread3 = millis();
             timec = ((counter*pow(2,burn_increments[counter3])-counter)*(100-conf_vals[1])/100)*1000;
             start_time = millis();
-            digitalWrite(led, HIGH);
+            digitalWrite(rel1, LOW);
           }
             break;
           case 3: // dodge mode
@@ -442,7 +447,7 @@ void button3() {
               timec = ((counter/pow(2,burn_increments[counter3]))*(100-conf_vals[1])/100)*1000;
             }
             start_time = millis();
-            digitalWrite(led, HIGH);
+            digitalWrite(rel1, LOW);
             break;
           }
           case 4: //config mode
