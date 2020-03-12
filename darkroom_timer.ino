@@ -29,7 +29,7 @@ int led = 10;
 // timer counter
 float counter = 1;
 float last_counter = -1.0;
-unsigned long last_time = 0;
+unsigned long start_time = 0;
 int timec = 0;
 bool running = false;
 
@@ -305,11 +305,13 @@ void strip(float *fstops, int n){
 
 void burn() {
   unsigned long current_time = millis();
-  if (running && timec > 0 && ((current_time - last_time >= 100))) {
-    last_time = current_time;
-    timec--;    
-  }else if (running && timec == 0) {
-    //Serial.println(last_time);
+  //if (running && timec > 0 && ((current_time - start_time >= 100))) {
+  //Serial.println(timec);
+  if (running && ((current_time - start_time >= timec))) {
+  //  start_time = current_time;
+  //  timec--;    
+  //}else if (running && timec == 0) {
+    //Serial.println(start_time);
     digitalWrite(led, LOW);
     Serial.println("END");
     tone(buzzer, 1760, 150);
@@ -319,11 +321,11 @@ void burn() {
 
 void dodge() {
   unsigned long current_time = millis();
-  if (running && timec > 0 && ((current_time - last_time >= 100))) {
-    last_time = current_time;
-    timec--;    
-  }else if (running && timec == 0) {
-    //Serial.println(last_time);
+  if (running && ((current_time - start_time >= timec))) {
+  //  start_time = current_time;
+  //  timec--;    
+  //}else if (running && timec == 0) {
+    //Serial.println(start_time);
     digitalWrite(led, LOW);
     Serial.println("END");
     //tone(buzzer, 1760, 150);
@@ -346,11 +348,12 @@ void dodge() {
 
 void countdown() {
   unsigned long current_time = millis();
-  if (running && timec > 0 && ((current_time - last_time >= 100))) {
-    last_time = current_time;
-    timec--;    
-  }else if (running && timec == 0) {
-    //Serial.println(last_time);
+  //if (running && timec > 0 && ((current_time - start_time >= 100))) {
+  if (running && ((current_time - start_time >= timec))) {  
+    //start_time = current_time;
+    //timec--;    
+  //}else if (running && timec == 0) {
+    //Serial.println(start_time);
     digitalWrite(led, LOW);
     Serial.println("END");
     tone(buzzer, 1760, 150);
@@ -394,14 +397,14 @@ void button3() {
     int reading3 = digitalRead(startButton);
     if (reading3 == LOW){
       // debouncing
-      if ((millis() - lastread3) > 250){
+      if ((millis() - lastread3) > 500){
         switch (mode) {
           case 0: // normal mode
           {
-            timec = (counter*10)*(100-conf_vals[1])/100; //correction for dry down
+            timec = ((counter)*(100-conf_vals[1])/100)*1000; //correction for dry down
             running = true;
             Serial.println("Starting timer");
-            last_time = millis();
+            start_time = millis();
             digitalWrite(led, HIGH);
             lastread3 = millis();
           }
@@ -421,7 +424,8 @@ void button3() {
             Serial.println("Starting timer");
             running = true;
             lastread3 = millis();
-            timec = (counter*pow(2,burn_increments[counter3])-counter)*10*(100-conf_vals[1])/100;
+            timec = ((counter*pow(2,burn_increments[counter3])-counter)*(100-conf_vals[1])/100)*1000;
+            start_time = millis();
             digitalWrite(led, HIGH);
           }
             break;
@@ -431,10 +435,11 @@ void button3() {
             running = true;
             lastread3 = millis();
             if (dodge_finish) {
-              timec = (counter-counter/pow(2,burn_increments[counter3]))*10*(100-conf_vals[1])/100;
+              timec = ((counter-counter/pow(2,burn_increments[counter3]))*(100-conf_vals[1])/100)*1000;
             }else{
-              timec = (counter/pow(2,burn_increments[counter3]))*10*(100-conf_vals[1])/100;
+              timec = ((counter/pow(2,burn_increments[counter3]))*(100-conf_vals[1])/100)*1000;
             }
+            start_time = millis();
             digitalWrite(led, HIGH);
             break;
           }
