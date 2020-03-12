@@ -4,6 +4,8 @@
 #include <LiquidCrystal_I2C.h>
 #include <EEPROM.h>
 
+#define DEBUG 1
+
 // input pins rotary encoder 1 
 int DT = 2;
 int CLK = 3;
@@ -92,7 +94,9 @@ LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE);
 
 void setup() {
   read_config();
+  #ifdef DEBUG
   Serial.begin(9600);
+  #endif
   lcd.begin(16, 2); 
   lcd.clear();
   lcd.setBacklight(HIGH);
@@ -151,10 +155,12 @@ void loop() {
         last_precision = precision;
         last_mode = mode;
         refresh_strip = false;
-        //Serial.println("F-stops:");
-        //for (int i=0;i<conf_vals[0];i++) {
-        //  Serial.println(fstops[i]);
-        //}
+        #ifdef DEBUG
+        Serial.println("F-stops:");
+        for (int i=0;i<conf_vals[0];i++) {
+          Serial.println(fstops[i]);
+        }
+        #endif
         lcd.clear();
         lcd.setCursor(0, 0); 
         lcd.print("Strip ");
@@ -173,10 +179,8 @@ void loop() {
     case 2: //burn mode
     {
       if ((counter3 != last_counter3) | (mode != last_mode)) {
-        //last_counter = counter;
         last_counter3 = counter3;
         last_mode = mode;
-        //Serial.println(counter);
         lcd.clear();
         lcd.setCursor(0, 0);
         lcd.print("Burn +");
@@ -196,7 +200,6 @@ void loop() {
         last_counter3 = counter3;
         last_mode = mode;
         refresh_dodge = false;
-        //Serial.println(counter);
         lcd.clear();
         lcd.setCursor(0, 0);
         lcd.print("Dodge -");
@@ -273,8 +276,10 @@ void strip(float *fstops, int n){
   }
    
   if (running && strip_step <= n && (current_time - start_time >= current_step_time)) {
+    #ifdef DEBUG
     Serial.println(fstops[strip_step]);
     Serial.println(current_step_time);
+    #endif
     strip_step++;
     digitalWrite(led,LOW);
     running = false;
@@ -290,7 +295,9 @@ void strip(float *fstops, int n){
       lcd.print("START for next");
     }else {
       tone(buzzer, 1760, 150);
-      //Serial.println("END");
+      #ifdef DEBUG
+      Serial.println("END");
+      #endif
       lcd.clear();
       lcd.setCursor(0, 0); 
       lcd.print("All steps ");
@@ -304,15 +311,11 @@ void strip(float *fstops, int n){
 
 void burn() {
   unsigned long current_time = millis();
-  //if (running && timec > 0 && ((current_time - start_time >= 100))) {
-  //Serial.println(timec);
   if (running && ((current_time - start_time >= timec))) {
-  //  start_time = current_time;
-  //  timec--;    
-  //}else if (running && timec == 0) {
-    //Serial.println(start_time);
     digitalWrite(led, LOW);
+    #ifdef DEBUG
     Serial.println("END");
+    #endif
     tone(buzzer, 1760, 150);
     running = false;
   }
@@ -321,13 +324,10 @@ void burn() {
 void dodge() {
   unsigned long current_time = millis();
   if (running && ((current_time - start_time >= timec))) {
-  //  start_time = current_time;
-  //  timec--;    
-  //}else if (running && timec == 0) {
-    //Serial.println(start_time);
     digitalWrite(led, LOW);
+    #ifdef DEBUG
     Serial.println("END");
-    //tone(buzzer, 1760, 150);
+    #endif
     running = false;
     if (dodge_finish) {
       tone(buzzer, 1760, 150);
@@ -347,14 +347,11 @@ void dodge() {
 
 void countdown() {
   unsigned long current_time = millis();
-  //if (running && timec > 0 && ((current_time - start_time >= 100))) {
   if (running && ((current_time - start_time >= timec))) {  
-    //start_time = current_time;
-    //timec--;    
-  //}else if (running && timec == 0) {
-    //Serial.println(start_time);
     digitalWrite(led, LOW);
+    #ifdef DEBUG
     Serial.println("END");
+    #endif
     tone(buzzer, 1760, 150);
     running = false;
   }
@@ -370,7 +367,6 @@ void button1() {
         if (mode > nmodes-1) {
           mode = nmodes-1;
         }
-        //Serial.println(mode);
         lastread1 = millis();
       }
     }
@@ -402,7 +398,9 @@ void button3() {
           {
             timec = ((counter)*(100-conf_vals[1])/100)*1000; //correction for dry down
             running = true;
+            #ifdef DEBUG
             Serial.println("Starting timer");
+            #endif
             start_time = millis();
             digitalWrite(led, HIGH);
             lastread3 = millis();
@@ -413,14 +411,18 @@ void button3() {
             running = true;
             lastread3 = millis();
             //strip_step = 0;
+            #ifdef DEBUG
             Serial.println("Starting timer");
+            #endif
             start_time = millis();
             digitalWrite(led,HIGH);
           }
             break;
           case 2: //burn mode
           {
+            #ifdef DEBUG
             Serial.println("Starting timer");
+            #endif
             running = true;
             lastread3 = millis();
             timec = ((counter*pow(2,burn_increments[counter3])-counter)*(100-conf_vals[1])/100)*1000;
@@ -430,7 +432,9 @@ void button3() {
             break;
           case 3: // dodge mode
           {
+            #ifdef DEBUG
             Serial.println("Starting timer");
+            #endif
             running = true;
             lastread3 = millis();
             if (dodge_finish) {
@@ -444,7 +448,9 @@ void button3() {
           }
           case 4: //config mode
           {
+            #ifdef DEBUG
             Serial.println("Saving configuration");
+            #endif
             lastread3 = millis();
             if (confi == 2) {
               save_defaults();
@@ -517,7 +523,6 @@ void rotate2(){
           confi = 2;
         }
     }
-    //Serial.println(counter2);
   } else if (result == DIR_CCW) {
     switch (mode){
       case 0:
