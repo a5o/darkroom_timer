@@ -162,7 +162,7 @@ void loop() {
         #endif
         lcd.clear();
         lcd.setCursor(0, 0); 
-        lcd.print("Strip ");
+        lcd.print("Strip n=");
         lcd.print(conf_vals[0]);
         lcd.print(" f:1/"); 
         lcd.print(precision_label);
