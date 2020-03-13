@@ -28,6 +28,11 @@ int startButton = 9;
 int rel1 = 10;
 int rel2 = 11;
 
+// two way switch
+
+int sw = A3;
+bool focusing = false;
+
 // timer counter
 float counter = 1;
 float last_counter = -1.0;
@@ -79,6 +84,9 @@ unsigned long lastread2 = 0;
 // pushbutton start last read
 unsigned long lastread3 = 0;
 
+// switchbutton last read
+unsigned long lastread4 = 0;
+
 // modes
 int mode = 0;
 int last_mode = -1;
@@ -115,10 +123,34 @@ void setup() {
   pinMode(pushButton2, INPUT);
   digitalWrite(pushButton2, HIGH);
   pinMode(startButton, INPUT_PULLUP);
+  pinMode(sw, INPUT_PULLUP);
 }
 
 void loop() {
   if (! running) {
+    int reading = digitalRead(sw);
+    if (reading == LOW) {
+      if (! focusing) {
+        #ifdef DEBUG
+        Serial.println("Focusing");
+        #endif
+        digitalWrite(rel1, LOW);
+        lcd.clear();
+        lcd.setCursor(0, 0); 
+        lcd.print("Focus");
+      } 
+      focusing = true;
+    } else if (focusing) {
+      digitalWrite(rel1, HIGH);
+      focusing = false;
+      last_mode = -1;
+      #ifdef DEBUG
+      Serial.println("End focusing");
+      Serial.print("Mode: ");
+      Serial.println(mode);
+      #endif
+    }
+   
     button1();
     button2();
     button3();
