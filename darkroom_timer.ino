@@ -113,8 +113,10 @@ void setup() {
   //attachInterrupt(1, rotate1, CHANGE);
 
   // metto i relay in modalità HIGH (disattivi)
+  pinMode(rel1, OUTPUT);
+  pinMode(rel2, OUTPUT);
   digitalWrite(rel1, HIGH);
-  //digitalWrite(rel2, HIGH);
+  digitalWrite(rel2, HIGH);
   
   // attivo la resistenza di pullup sui
   // pushbutton
