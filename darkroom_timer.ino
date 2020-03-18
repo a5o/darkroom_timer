@@ -43,8 +43,7 @@ bool running = false;
 // strip test
 int strip_step;
 //char unsigned nsteps = 6;
-float current_step_time;
-bool refresh_strip = false;
+//bool refresh_strip = false;
 
 // precision counter
 int counter2 = 1;
@@ -188,11 +187,11 @@ void loop() {
       precision_label.replace(".00","");
       float fstops[conf_vals[0]];
       calc_fstops(conf_vals[0],precision,counter,fstops);
-      if ((counter != last_counter) | (precision != last_precision) | (mode != last_mode) | (refresh_strip)) {
+      if ((counter != last_counter) | (precision != last_precision) | (mode != last_mode)) {// | (refresh_strip)) {
         last_counter = counter;
         last_precision = precision;
         last_mode = mode;
-        refresh_strip = false;
+        //refresh_strip = false;
         #ifdef DEBUG
         Serial.println("F-stops:");
         for (int i=0;i<conf_vals[0];i++) {
@@ -209,7 +208,7 @@ void loop() {
         lcd.print(fstops[0]);
         lcd.print(" -> ");
         lcd.print(fstops[conf_vals[0]-1]);
-        strip_step = 0;
+        //strip_step = 0;
       } 
       strip(fstops,conf_vals[0]);
       break;
@@ -306,43 +305,27 @@ void calc_fstops(int steps, float increment, float basetime,float *fstops) {
 }
 
 void strip(float *fstops, int n){
-  unsigned long current_time = millis();
-  if (strip_step == 0) {
-    current_step_time = fstops[0]*1000;
-  }else{
-    current_step_time = (fstops[strip_step]-fstops[strip_step-1])*1000;
-  }
-   
-  if (running && strip_step <= n && (current_time - start_time >= current_step_time)) {
+  unsigned long current_time = millis(); 
+  if (running && strip_step <= n && (current_time - start_time >= fstops[strip_step]*1000)) {
     #ifdef DEBUG
     Serial.println(fstops[strip_step]);
-    Serial.println(current_step_time);
     #endif
     strip_step++;
-    digitalWrite(rel1,HIGH);
-    running = false;
     if (strip_step < n) {
       tone(buzzer, 1319, 50);
-      lcd.clear();
-      lcd.setCursor(0, 0); 
-      lcd.print("Step ");
-      lcd.print(strip_step);
-      lcd.print("/");
-      lcd.print(n);
-      lcd.setCursor( 0, 1 );
-      lcd.print("START for next");
+      #ifdef DEBUG
+      Serial.print("Step ");
+      Serial.print(strip_step);
+      Serial.println(" completed");
+      #endif
     }else {
-      tone(buzzer, 1760, 150);
+      digitalWrite(rel1,HIGH);
       #ifdef DEBUG
       Serial.println("END");
       #endif
-      lcd.clear();
-      lcd.setCursor(0, 0); 
-      lcd.print("All steps ");
-      lcd.setCursor( 0, 1 );
-      lcd.print("completed");
-      delay(2000);
-      refresh_strip = true;
+      tone(buzzer, 1760, 150);
+      running = false;
+      strip_step = 0;
     }
   }
 }
@@ -447,8 +430,8 @@ void button3() {
           case 1: //strip mode
           {
             running = true;
+            strip_step = 0;
             lastread3 = millis();
-            //strip_step = 0;
             #ifdef DEBUG
             Serial.println("Starting timer");
             #endif
