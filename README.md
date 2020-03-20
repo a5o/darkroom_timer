@@ -1,29 +1,11 @@
 # README #
 
-This README would normally document whatever steps are necessary to get your application up and running.
+### Summary ###
 
-### What is this repository for? ###
+Darkroom timer is an Arduino Uno compatible darkroom timer program supporting f-stop printing, automated test strip printing, burning and dodging.
 
-* Quick summary
-* Version
-* [Learn Markdown](https://bitbucket.org/tutorials/markdowndemo)
+### Required extra libraries ###
 
-### How do I get set up? ###
+ * [Buxtronic Rotary library](https://github.com/buxtronix/arduino)
+ * [New LiquidCrystal library](https://bitbucket.org/fmalpartida/new-liquidcrystal/)
 
-* Summary of set up
-* Configuration
-* Dependencies
-* Database configuration
-* How to run tests
-* Deployment instructions
-
-### Contribution guidelines ###
-
-* Writing tests
-* Code review
-* Other guidelines
-
-### Who do I talk to? ###
-
-* Repo owner or admin
-* Other community or team contact
