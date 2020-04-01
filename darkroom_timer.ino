@@ -3,18 +3,18 @@
 #include <LiquidCrystal_I2C.h>
 #include <EEPROM.h>
 
-#define DEBUG 1
+//#define DEBUG 1
 
 // input pins rotary encoder 1 
 int DT = 2;
 int CLK = 3;
-int pushButton1 = 4;
+int pushButton1 = 7; // exchanged with pushButton2!
 
 // input pins rotary encoder 2 
 
 int DT2 = 5;
 int CLK2 = 6;
-int pushButton2 = 7;
+int pushButton2 = 4;
 
 // buzzer pin
 int buzzer = 8;
