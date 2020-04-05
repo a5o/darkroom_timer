@@ -235,18 +235,25 @@ void loop() {
     case 3: //dodge mode
     {
       if ((counter3 != last_counter3) | (mode != last_mode) | (refresh_dodge)) {
-        dodge_finish = false;
         last_counter3 = counter3;
         last_mode = mode;
         refresh_dodge = false;
         lcd.clear();
         lcd.setCursor(0, 0);
-        lcd.print("Dodge -");
-        lcd.print(burn_inc_labels[counter3]);
+        if (dodge_finish) {
+          lcd.print("Insert dodger");
+        } else {
+          lcd.print("Dodge -");
+          lcd.print(burn_inc_labels[counter3]);
+        }
         lcd.setCursor(0, 1);
-        lcd.print(counter/pow(2,burn_increments[counter3]));
-        lcd.print(" -> ");
-        lcd.print(counter);    
+        if (dodge_finish) {
+          lcd.print("START to finish");
+        } else {
+          lcd.print(counter/pow(2,burn_increments[counter3]));
+          lcd.print(" -> ");
+          lcd.print(counter);  
+        }
       }
       dodge();
       break;      
